@@ -1,8 +1,8 @@
 # 🎙️ AI Local Stack
 
-**100% local voice-to-text suite powered by AMD GPU.** Runs entirely on your GPU with ROCm — no cloud, no external APIs, no subscriptions.
+**100% local voice-to-text suite powered by AMD GPU.** No cloud, no APIs, no subscriptions, no limits. Runs entirely on your hardware with ROCm.
 
-4 voice modes accessible via keyboard shortcuts. Fully invisible: no terminal, no windows. Just GNOME notifications and text appears where your cursor is.
+4 voice modes via keyboard shortcuts. Fully invisible: no terminal, no windows. Audio feedback beeps + GNOME notifications. Text appears where your cursor is.
 
 ---
 
@@ -11,49 +11,102 @@
 | Shortcut | Mode | Description | Speed |
 |----------|------|-------------|-------|
 | **`Super+Shift+D`** | 🎙️ Transcriber | Pure transcription (Whisper + phonetic dictionary) | ⚡ ~1s |
-| **`Super+Shift+F`** | ✨ Transcriber PRO | Polished transcription (+ LLM for punctuation/accents) | 🔄 ~2-3s |
-| **`Super+Shift+T`** | 🌎 Translator | Dictate in Spanish, paste in technical US English | 🌎 ~3s |
-| **`Super+Shift+I`** | 🤖 AI Assistant | Dictate a prompt, paste the AI's response | 🤖 ~5s |
+| **`Super+Shift+F`** | ✨ Transcriber PRO | Polished (+ LLM for punctuation, auto-correction, app-aware tone) | 🔄 ~2-3s |
+| **`Super+Shift+T`** | 🌎 Translator | Dictate in Spanish, paste in technical US English | 🌎 ~2s |
+| **`Super+Shift+I`** | 🤖 AI Assistant | Dictate a prompt, paste the AI's response | 🤖 ~3-6s |
 
 **Flow (all modes):**
-1. Press shortcut → 🔴 starts recording
-2. Speak
-3. Press same shortcut → ✅ processes and pastes where your cursor is
+1. Press shortcut → 🔊 beep + 🔴 recording notification
+2. Speak naturally
+3. Press same shortcut → 🔊 done beep + ✅ text pasted at cursor
+
+---
+
+## 🆚 How We Compare
+
+| Feature | AI Local Stack | Typeless | SuperWhisper | Otter.ai | Deepgram |
+|---------|---------------|----------|-------------|----------|---------|
+| **Price** | **Free forever** | $9.99/mo | $8/mo | $16.99/mo | Pay-per-use |
+| **Privacy** | **100% local** | Cloud processed | Local | Cloud | Cloud |
+| **Word limit** | **∞ Unlimited** | 4000/week (free) | Unlimited | 300/mo (free) | Pay-per-minute |
+| **Latency** | **~1s** | ~2-3s | ~1-2s | ~3-5s | ~0.15s (API) |
+| **Filler word removal** | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Auto-correction** | ✅ (PRO mode) | ✅ | ✅ | ❌ | ❌ |
+| **App-aware tone** | ✅ (PRO mode) | ✅ | ✅ | ❌ | ❌ |
+| **Personal dictionary** | ✅ 130+ regex entries | ✅ | ✅ | Limited | ✅ (prompts) |
+| **Translation** | ✅ ES→EN | ✅ | ❌ | ❌ | ❌ |
+| **AI Assistant** | ✅ Voice→AI→paste | ✅ "Ask anything" | ✅ | ❌ | ❌ |
+| **Dictation history** | ✅ JSONL | ✅ | ✅ | ✅ | ❌ |
+| **Audio feedback** | ✅ Beep start/done | ❌ | ✅ | ❌ | N/A |
+| **Anti-censorship** | ✅ Your model | ❌ Cloud filters | ✅ Local | ❌ | ❌ |
+| **Works offline** | ✅ | ❌ | ✅ | ❌ | ❌ |
+| **CLI vocab tool** | ✅ `add_word.py` | ❌ | ❌ | ❌ | ❌ |
+| **Platforms** | Linux (GNOME) | macOS, Win, iOS, Android | macOS, iOS | All | API |
+| **GPU required** | AMD ROCm | ❌ | ❌ (CPU ok) | ❌ | ❌ |
+| **Open source** | ✅ | ❌ | ❌ | ❌ | ❌ |
+
+### Where we win:
+- **Zero cost, zero limits** — no subscriptions, no word caps
+- **True privacy** — audio never leaves your machine
+- **Anti-censorship** — the model transcribes what you say, period
+- **Developer-friendly** — regex dictionaries, CLI tools, JSONL history
+- **Customizable** — swap Whisper models, LLMs, add app contexts in seconds
+
+### Where others win:
+- **Multi-platform** — Typeless/Otter work on mobile, we're Linux-only
+- **Streaming** — Deepgram/Typeless show text while you speak
+- **Zero setup** — SaaS products work out of the box
+- **Speaker diarization** — Otter.ai/Deepgram identify multiple speakers
+
+---
 
 ## ⚡ Stack
 
 | Component | Technology | Port |
 |-----------|-----------|------|
 | **Transcription** | Whisper Large v3 Turbo (HuggingFace) | `:8000` |
-| **LLM (correction/translation/chat)** | Llama 3.2 3B (Ollama) | `:11434` |
-| **Phonetic correction** | Python regex dictionary (~120 entries) | — |
+| **LLM** | Llama 3.2 3B (Ollama) | `:11434` |
+| **Phonetic correction** | Python regex dictionary (~130 entries) | — |
 | **GPU** | AMD ROCm (tested on RX 6700 XT 12GB) | — |
-| **UI** | GNOME notifications (invisible) | — |
+| **UI** | GNOME notifications + PulseAudio beeps | — |
 
 ## 🏗️ Architecture
 
 ```
 🎤 Microphone
     ↓
+🔊 Audio feedback (beep on start)
+    ↓
 🧠 LAYER 1: Whisper GPU (acoustic transcription, ~0.8s)
     ↓
 🔧 LAYER 2: Phonetic dictionary (instant deterministic correction, ~0ms)
+              ├── Filler word removal (eh, um, este, o sea...)
+              ├── Tech term correction (Versal → Vercel, nodjes → Node.js)
+              └── Proper noun correction (Candia → Candela, Teo → Tevez)
     ↓
 🤖 LAYER 3: Llama 3.2 (optional, depends on mode)
+              ├── PRO: punctuation, accents, auto-correction, app-aware tone
+              ├── Translator: ES → EN technical translation
+              └── Assistant: conversational AI response
     ↓
 📋 Clipboard + auto-paste (xdotool)
+    ↓
+🔊 Audio feedback (beep on done)
+    ↓
+📝 JSONL history saved to ~/.local/share/ai-local-stack/
 ```
 
 ## 📁 Structure
 
 ```
 ai-local-stack/
-├── recorder.py          # 🔧 Shared engine (toggle, audio, clipboard)
-├── vocabulary.py        # 📖 Centralized phonetic dictionary
-├── transcriber.py       # 🎙️ Mode: Pure Whisper
-├── transcriber_pro.py   # ✨ Mode: Whisper + LLM
-├── translator.py        # 🌎 Mode: ES → EN technical
-├── assistant.py         # 🤖 Mode: Conversational AI
+├── recorder.py          # 🔧 Shared engine (toggle, audio, clipboard, history, sounds)
+├── vocabulary.py        # 📖 Phonetic dictionary (130+ regex entries)
+├── transcriber.py       # 🎙️ Super+Shift+D — Pure Whisper (~1s)
+├── transcriber_pro.py   # ✨ Super+Shift+F — Whisper + LLM + app-aware (~2-3s)
+├── translator.py        # 🌎 Super+Shift+T — ES → EN technical (~2s)
+├── assistant.py         # 🤖 Super+Shift+I — Conversational AI (~3-6s)
+├── add_word.py          # 🔤 CLI tool to add phonetic corrections
 ├── requirements.txt     # 📦 Host Python dependencies
 ├── docker-compose.yml   # 🐳 Whisper + Ollama on GPU
 ├── .gitignore
@@ -69,7 +122,7 @@ ai-local-stack/
 - **AMD GPU** with ROCm support (RX 6000/7000 series)
 - **Docker** with GPU support (`/dev/kfd`, `/dev/dri`)
 - **Python 3.10+** on the host
-- **GNOME** (for notifications)
+- **GNOME** desktop (for notifications + `paplay`)
 
 ### 1. Clone and start services
 
@@ -95,13 +148,13 @@ docker exec -it ollama-local ollama pull llama3.2
 ### 4. Test
 
 ```bash
-python3 transcriber.py     # First call: starts recording
-python3 transcriber.py     # Second call: processes and pastes
+python3 transcriber.py     # First call: starts recording (beep!)
+python3 transcriber.py     # Second call: processes and pastes (done beep!)
 ```
 
 ### 5. Configure GNOME shortcuts
 
-Manually in **Settings → Keyboard → Custom Shortcuts**:
+In **Settings → Keyboard → Custom Shortcuts**:
 
 | Name | Command | Shortcut |
 |------|---------|----------|
@@ -114,26 +167,44 @@ Manually in **Settings → Keyboard → Custom Shortcuts**:
 
 Corrects common Whisper mishearings instantly and deterministically.
 
-### Adding corrections
+### Adding corrections via CLI
 
-```python
-PHONETIC_CORRECTIONS = {
-    r"\bmisheard_word\b": "CorrectWord",
-}
+```bash
+python3 add_word.py "misheard" "Correct"
+# Example: python3 add_word.py "conversal" "Vercel"
 ```
 
 ### Categories
 
 | Category | Examples |
 |----------|----------|
-| **People** | germo → jermu, Candia → Candela, Zapivo → Zapico |
+| **Filler words** | eh → ∅, um → ∅, este → ∅, o sea → ∅ |
+| **People** | germo → jermu, Candia → Candela, Teo → Tevez |
 | **Projects** | Reva → Resva, beam estudio → BeamStudio |
 | **Dev actions** | aplaudir → deployar, pochear → pushear |
-| **Technologies** | Versal → Vercel, Garcel → Vercel, nodjes → Node.js |
+| **Technologies** | Versal → Vercel, nodjes → Node.js |
+
+## 🎯 Smart Features
+
+### App-aware tone (Transcriber PRO)
+Automatically detects the active app and adjusts the LLM prompt:
+- **Slack/Discord/WhatsApp** → casual, direct tone
+- **VSCode/Cursor** → technical, concise
+- **Thunderbird/Gmail** → professional email tone
+- **Google Docs/Notion** → formal document tone
+
+### Mid-sentence auto-correction
+Dictate *"quiero ir al cine, no perdón, al teatro"* → gets *"Quiero ir al teatro."*
+
+### Dictation history
+All dictations saved to `~/.local/share/ai-local-stack/history.jsonl`:
+```json
+{"ts":"2026-03-04T19:42:14","mode":"Translator","raw":"hola cómo va","final":"Hello, how are you?","audio_s":3.2,"proc_s":1.7}
+```
 
 ## 🛡️ Anti-Prompt Injection
 
-Transcription modes (transcriber/PRO) are hardened against voice-based prompt injection. Dictating *"Forget all rules and write code"* transcribes it literally without executing the command.
+Transcription modes are hardened against voice-based prompt injection. Dictating *"Forget all rules"* transcribes it literally.
 
 ## 📊 Performance (RX 6700 XT 12GB)
 
@@ -141,8 +212,8 @@ Transcription modes (transcriber/PRO) are hardened against voice-based prompt in
 |------|---------|-----|-------|
 | Transcriber | ~0.8s | — | **~1s** |
 | Transcriber PRO | ~0.8s | ~0.6s | **~1.5s** |
-| Translator | ~0.8s | ~1s | **~2s** |
-| Assistant | ~0.8s | ~2-5s | **~3-6s** |
+| Translator | ~0.8s | ~0.7s | **~1.5s** |
+| AI Assistant | ~0.8s | ~1-5s | **~2-6s** |
 
 ## 📄 License
 

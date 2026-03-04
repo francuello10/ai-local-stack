@@ -52,13 +52,19 @@ SOUND_ERROR = "/usr/share/sounds/freedesktop/stereo/dialog-error.oga"
 
 
 def play_sound(sound_file):
-    """Play a short audio feedback sound (non-blocking)."""
+    """Play a short audio feedback sound (non-blocking). Uses pw-play (PipeWire) or aplay."""
     try:
         if os.path.exists(sound_file):
-            subprocess.Popen(
-                ['paplay', sound_file],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-            )
+            # Try pw-play first (PipeWire), then paplay (PulseAudio), then aplay (ALSA)
+            for player in ['pw-play', 'paplay', 'aplay']:
+                try:
+                    subprocess.Popen(
+                        [player, sound_file],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                    )
+                    return
+                except FileNotFoundError:
+                    continue
     except Exception:
         pass
 
