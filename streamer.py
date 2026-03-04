@@ -28,21 +28,25 @@ from recorder import (
 )
 
 LOCK = "/tmp/streamer.lock"
-CHUNK_DURATION_S = 3       # Process audio every N seconds
-MIN_CHUNK_SAMPLES = FS * 1  # At least 1 second of audio to process
-SILENCE_THRESHOLD = 300     # RMS threshold for silence detection
+CHUNK_DURATION_S = 2.5     # Process audio every N seconds (lower = more responsive)
+MIN_CHUNK_SAMPLES = int(FS * 0.5)  # At least 0.5s of audio to process
+SILENCE_THRESHOLD = 50     # RMS threshold for silence detection (lowered for sensitivity)
 AUDIO_FILE = "/tmp/streamer_chunk.wav"
 
 
 def type_text(text):
-    """Type text at cursor position using xdotool, character by character."""
+    """Type text at cursor position using xdotool."""
     if not text:
         return
-    # Use xdotool type for natural character-by-character insertion
-    subprocess.run(
-        ['xdotool', 'type', '--clearmodifiers', '--delay', '0', text],
-        check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-    )
+    try:
+        # xdotool type with --clearmodifiers to avoid issues with held keys
+        subprocess.run(
+            ['xdotool', 'type', '--clearmodifiers', '--delay', '0', text],
+            check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=5
+        )
+    except Exception as e:
+        log(f"Streamer: xdotool error: {e}", LOG_FILE)
 
 
 def transcribe_chunk(audio_data):
@@ -52,11 +56,14 @@ def transcribe_chunk(audio_data):
 
         # Skip if audio is too quiet (silence)
         rms = np.sqrt(np.mean(audio.astype(np.float32) ** 2))
+        log(f"Streamer: chunk RMS={rms:.0f}, samples={len(audio)}", LOG_FILE)
         if rms < SILENCE_THRESHOLD:
+            log(f"Streamer: skipping silent chunk (RMS {rms:.0f} < {SILENCE_THRESHOLD})", LOG_FILE)
             return ""
 
         write(AUDIO_FILE, FS, audio)
 
+        t0 = time.time()
         with open(AUDIO_FILE, 'rb') as f:
             response = requests.post(
                 WHISPER_URL,
@@ -65,6 +72,8 @@ def transcribe_chunk(audio_data):
                 timeout=15
             )
             text = response.json().get('text', '').strip()
+        elapsed = time.time() - t0
+        log(f"Streamer: Whisper ({elapsed:.1f}s): '{text}'", LOG_FILE)
 
         # Apply phonetic corrections
         if text:
@@ -81,6 +90,23 @@ def transcribe_chunk(audio_data):
     except Exception as e:
         log(f"Streamer: chunk error: {e}", LOG_FILE)
         return ""
+
+
+# Hallucination patterns Whisper generates on silence/noise
+HALLUCINATIONS = [
+    "subtítulos", "subtitulos", "gracias por ver", "¡suscríbete",
+    "music", "música", "you", "thank you", "bye",
+    "...", "¿", "!", ".", ","
+]
+
+def is_hallucination(text):
+    """Check if text is a Whisper hallucination."""
+    lower = text.lower().strip()
+    if len(lower) < 3:
+        return True
+    if any(h in lower for h in HALLUCINATIONS) and len(text) < 30:
+        return True
+    return False
 
 
 def run_streaming():
@@ -114,7 +140,7 @@ def run_streaming():
             last_process_time = time.time()
 
             while streaming:
-                time.sleep(0.1)
+                time.sleep(0.05)  # Faster polling
 
                 # Check if enough time has passed to process a chunk
                 elapsed = time.time() - last_process_time
@@ -133,44 +159,38 @@ def run_streaming():
                         last_process_time = time.time()
                         continue
 
-                    # Transcribe in current thread (blocking but that's ok — we buffer audio)
+                    # Transcribe (blocking — audio still buffers in background thread)
                     text = transcribe_chunk(chunk_data)
-                    if text:
-                        # Filter out Whisper hallucinations on silence
-                        lower = text.lower().strip()
-                        hallucinations = [
-                            "subtítulos", "subtitulos", "gracias", "¡suscríbete",
-                            "music", "música", "you", "thank", "bye"
-                        ]
-                        if any(h in lower for h in hallucinations) and len(text) < 30:
-                            log(f"Streamer: filtered hallucination: {text}", LOG_FILE)
-                        else:
-                            # Type at cursor with a space separator
-                            separator = " " if all_text else ""
-                            type_text(separator + text)
-                            all_text.append(text)
-                            log(f"Streamer chunk: {text}", LOG_FILE)
-
-                    last_process_time = time.time()
-
-        # Process any remaining audio in buffer
-        with buffer_lock:
-            if len(audio_buffer) > 0:
-                chunk_data = list(audio_buffer)
-                audio_buffer.clear()
-                total_samples = sum(len(c) for c in chunk_data)
-                if total_samples >= MIN_CHUNK_SAMPLES:
-                    text = transcribe_chunk(chunk_data)
-                    if text:
+                    if text and not is_hallucination(text):
+                        # Type at cursor with a space separator
                         separator = " " if all_text else ""
                         type_text(separator + text)
                         all_text.append(text)
-                        log(f"Streamer final chunk: {text}", LOG_FILE)
+                        log(f"Streamer typed: {text}", LOG_FILE)
+                    elif text:
+                        log(f"Streamer: filtered hallucination: '{text}'", LOG_FILE)
+
+                    last_process_time = time.time()
 
     except Exception as e:
         log(f"Streamer error: {e}", LOG_FILE)
         play_sound(SOUND_ERROR)
         notify("❌ Streamer Error", str(e)[:100], "dialog-error")
+
+    # Process remaining audio in buffer after stop signal
+    log("Streamer: processing remaining buffer...", LOG_FILE)
+    with buffer_lock:
+        if len(audio_buffer) > 0:
+            chunk_data = list(audio_buffer)
+            audio_buffer.clear()
+            total_samples = sum(len(c) for c in chunk_data)
+            if total_samples >= MIN_CHUNK_SAMPLES:
+                text = transcribe_chunk(chunk_data)
+                if text and not is_hallucination(text):
+                    separator = " " if all_text else ""
+                    type_text(separator + text)
+                    all_text.append(text)
+                    log(f"Streamer final chunk: {text}", LOG_FILE)
 
     duration_s = time.time() - t_start
     full_text = " ".join(all_text)
@@ -203,7 +223,10 @@ if __name__ == "__main__":
             log(f"Streamer: SIGUSR1 sent to PID {pid}", LOG_FILE)
         except ProcessLookupError:
             log("Streamer: process gone, cleaning lock", LOG_FILE)
-            os.unlink(LOCK)
+            try:
+                os.unlink(LOCK)
+            except:
+                pass
         except Exception as e:
             log(f"Streamer: stop error: {e}", LOG_FILE)
             try:
