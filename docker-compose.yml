@@ -1,0 +1,36 @@
+services:
+  # 1. Whisper en la GPU (Forzado)
+  whisper:
+    build: ./whisper-rocm
+    container_name: whisper-rocm
+    ports:
+      - "8000:8000"
+    devices:
+      - "/dev/kfd:/dev/kfd"
+      - "/dev/dri:/dev/dri"
+    environment:
+      - WHISPER_MODEL=openai/whisper-large-v3-turbo
+      - HSA_OVERRIDE_GFX_VERSION=10.3.0
+      - PYTHONUNBUFFERED=1
+    group_add:
+      - video
+    volumes:
+      - ./hf_cache:/root/.cache/huggingface
+    restart: unless-stopped
+
+  # 2. Ollama en la GPU
+  ollama:
+    image: ollama/ollama:rocm
+    container_name: ollama-local
+    ports:
+      - "11434:11434"
+    devices:
+      - "/dev/kfd:/dev/kfd"
+      - "/dev/dri:/dev/dri"
+    environment:
+      - HSA_OVERRIDE_GFX_VERSION=10.3.0
+    volumes:
+      - ./ollama_models:/root/.ollama
+    group_add:
+      - video # Sacamos 'render' aquí también
+    restart: unless-stopped

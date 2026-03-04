@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Archivos temporales
+*.wav
+*.mp3
+*.tmp
+*~
+*.bak
+
+# IDE
+.vscode/
+.idea/
+.cursor/
+
+# Entorno virtual
+.venv/
+venv/
+
+# Docker volumes (modelos locales, no subir al repo)
+hf_cache/
+ollama_models/
+
+# OS
+.DS_Store
+Thumbs.db
