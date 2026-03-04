@@ -7,7 +7,7 @@ Ideal para: "explicame qué hace esta función", "escribime un commit message", 
 """
 import re
 import requests
-from grabador import ejecutar_toggle, log, LLM_API_TYPE, OLLAMA_URL, OPENAI_COMPAT_URL, LLM_MODEL
+from recorder import ejecutar_toggle, log, LLM_API_TYPE, OLLAMA_URL, OPENAI_COMPAT_URL, LLM_MODEL
 
 LOCK = "/tmp/asistente.lock"
 

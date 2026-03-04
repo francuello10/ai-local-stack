@@ -6,7 +6,7 @@ Transcribe con Whisper en español y traduce a inglés técnico estadounidense.
 """
 import re
 import requests
-from grabador import ejecutar_toggle, log, LLM_API_TYPE, OLLAMA_URL, OPENAI_COMPAT_URL, LLM_MODEL
+from recorder import ejecutar_toggle, log, LLM_API_TYPE, OLLAMA_URL, OPENAI_COMPAT_URL, LLM_MODEL
 
 LOCK = "/tmp/traductor.lock"
 

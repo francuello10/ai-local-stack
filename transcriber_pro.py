@@ -6,7 +6,7 @@ Más lento (~2-3s) pero corrige puntuación, tildes y mayúsculas.
 """
 import re
 import requests
-from grabador import ejecutar_toggle, log, LLM_API_TYPE, OLLAMA_URL, OPENAI_COMPAT_URL, LLM_MODEL
+from recorder import ejecutar_toggle, log, LLM_API_TYPE, OLLAMA_URL, OPENAI_COMPAT_URL, LLM_MODEL
 
 LOCK = "/tmp/dictador_pro.lock"
 

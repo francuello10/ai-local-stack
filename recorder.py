@@ -1,16 +1,16 @@
 """
 ============================================================
-GRABADOR.PY - Motor de grabación compartido
+RECORDER.PY - Shared Recording Engine
 ============================================================
-Módulo base que maneja:
-- Toggle por hotkey (lock file + SIGUSR1)
-- Grabación de audio con callback asíncrono
-- Envío a Whisper
-- Corrección fonética
+Base module that handles:
+- Toggle via hotkey (lock file + SIGUSR1)
+- Async audio recording with callback
+- Whisper submission
+- Phonetic correction
 - Clipboard + auto-paste
 
-Cada script (dictador.py, traductor.py, etc.) importa este
-módulo y solo define qué hacer con el texto transcrito.
+Each script (transcriber.py, translator.py, etc.) imports
+this module and only defines what to do with the transcribed text.
 ============================================================
 """
 import sounddevice as sd
@@ -22,7 +22,7 @@ import sys
 import subprocess
 import time
 from scipy.io.wavfile import write
-from vocabulario import aplicar_correcciones_foneticas
+from vocabulary import apply_phonetic_corrections
 
 # Forzar español
 os.environ['LANG'] = 'es_AR.UTF-8'
@@ -193,7 +193,7 @@ def ejecutar_toggle(lock_file, procesar_fn, nombre_modo="Dictador", log_file="/t
         log(f"Whisper ({t_whisper:.1f}s): {raw_text}", log_file)
 
         # CAPA 2: Fonética
-        texto_fonetica = aplicar_correcciones_foneticas(raw_text)
+        texto_fonetica = apply_phonetic_corrections(raw_text)
         if texto_fonetica != raw_text:
             log(f"Fonética: {texto_fonetica}", log_file)
 

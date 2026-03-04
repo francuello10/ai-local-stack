@@ -1,16 +1,16 @@
 """
 ============================================================
-VOCABULARIO FONÉTICO CENTRALIZADO - AI LOCAL STACK
+VOCABULARY - Centralized Phonetic Dictionary for AI Local Stack
 ============================================================
-Este archivo contiene:
-1. CORRECCION_FONETICA: Diccionario regex de errores fonéticos 
-   comunes de Whisper → corrección (para post-procesado Python).
-2. VOCABULARIO_WHISPER: Prompt de vocabulario para biasear 
-   a Whisper antes de la inferencia (initial_prompt).
-3. aplicar_correcciones_foneticas(): Función reutilizable.
+Contents:
+1. PHONETIC_CORRECTIONS: Regex dictionary of common Whisper
+   mishearings → corrections (for Python post-processing).
+2. WHISPER_VOCABULARY: Vocabulary prompt to bias Whisper
+   before inference (initial_prompt).
+3. apply_phonetic_corrections(): Reusable correction function.
 
-Importar desde cualquier script:
-    from vocabulario import CORRECCION_FONETICA, VOCABULARIO_WHISPER, aplicar_correcciones_foneticas
+Import from any script:
+    from vocabulary import PHONETIC_CORRECTIONS, WHISPER_VOCABULARY, apply_phonetic_corrections
 ============================================================
 """
 import re
@@ -21,7 +21,7 @@ import re
 # escuchar el audio. Mejora la detección de nombres propios
 # y jerga técnica.
 # ============================================================
-VOCABULARIO_WHISPER = (
+WHISPER_VOCABULARY = (
     "Resva, resva.app, Candela Aznarez, Cande, Fran, Francisco Cuello, Juan Martín Zapico, "
     "Rabo de Nubes, jermu, deployar, deploy, pushear, commitear, mergear, buildeame, "
     "Node.js, Nest.js, Next.js, Astro, Vite, React, Odoo, Docker, Python, TypeScript, "
@@ -42,7 +42,7 @@ VOCABULARIO_WHISPER = (
 # Clave: regex de lo que Whisper escribe mal → Valor: lo correcto
 # Case-insensitive, se aplica con regex word-boundary.
 # ============================================================
-CORRECCION_FONETICA = {
+PHONETIC_CORRECTIONS = {
     # =============================================
     # PERSONAS DEL EQUIPO
     # =============================================
@@ -217,17 +217,22 @@ CORRECCION_FONETICA = {
 }
 
 
-def aplicar_correcciones_foneticas(texto):
-    """Aplica correcciones fonéticas determinísticas al texto de Whisper.
+def apply_phonetic_corrections(text):
+    """Apply deterministic phonetic corrections to Whisper output.
     
-    Recorre el diccionario CORRECCION_FONETICA y reemplaza cada patrón 
-    regex encontrado. Ejecución instantánea (~0.001s), sin GPU ni LLM.
+    Iterates over PHONETIC_CORRECTIONS dict and replaces each regex
+    pattern found. Instant execution (~0.001s), no GPU or LLM needed.
     
     Args:
-        texto: String crudo de la transcripción de Whisper.
+        text: Raw transcription string from Whisper.
     Returns:
-        String con las correcciones fonéticas aplicadas.
+        String with phonetic corrections applied.
     """
-    for patron, reemplazo in CORRECCION_FONETICA.items():
-        texto = re.sub(patron, reemplazo, texto, flags=re.IGNORECASE)
-    return texto
+    for pattern, replacement in PHONETIC_CORRECTIONS.items():
+        text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
+    return text
+
+# Backwards-compatible aliases
+CORRECCION_FONETICA = PHONETIC_CORRECTIONS
+VOCABULARIO_WHISPER = WHISPER_VOCABULARY
+aplicar_correcciones_foneticas = apply_phonetic_corrections
