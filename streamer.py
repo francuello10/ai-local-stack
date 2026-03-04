@@ -116,9 +116,9 @@ def run_streaming():
         with buffer_lock:
             audio_buffer.append(indata.copy())
 
-    # Track what we've already typed
-    last_typed_text = ""
-    typed_len = 0  # Characters currently typed on screen
+    # Track what we've already typed — word count approach (append-only, no delete)
+    words_typed = 0  # Number of words already typed on screen
+    last_full_text = ""
 
     try:
         with sd.InputStream(samplerate=FS, channels=1, dtype='int16', callback=audio_callback):
@@ -151,32 +151,20 @@ def run_streaming():
                     # Transcribe the FULL accumulated audio
                     new_full_text = transcribe_full(full_audio)
 
-                    if new_full_text is None:
+                    if new_full_text is None or not new_full_text:
                         last_process_time = time.time()
                         continue
 
-                    # Compare with what we already typed
-                    if new_full_text and new_full_text != last_typed_text:
-                        # Find what's new — if the new text starts with the old text,
-                        # just type the difference. Otherwise, delete and retype.
-                        if new_full_text.startswith(last_typed_text) and last_typed_text:
-                            # Just append the new part
-                            new_part = new_full_text[len(last_typed_text):]
-                            if new_part:
-                                type_text(new_part)
-                                log(f"Streamer append: '{new_part}'", LOG_FILE)
-                        elif last_typed_text == "":
-                            # First chunk — just type it
-                            type_text(new_full_text)
-                            log(f"Streamer first: '{new_full_text}'", LOG_FILE)
-                        else:
-                            # Text changed — delete old and type new
-                            delete_chars(typed_len)
-                            type_text(new_full_text)
-                            log(f"Streamer replace: '{new_full_text}'", LOG_FILE)
-
-                        last_typed_text = new_full_text
-                        typed_len = len(new_full_text)
+                    # APPEND-ONLY: split into words, type only new words
+                    new_words = new_full_text.split()
+                    if len(new_words) > words_typed:
+                        # There are new words to type
+                        new_part = " ".join(new_words[words_typed:])
+                        separator = " " if words_typed > 0 else ""
+                        type_text(separator + new_part)
+                        log(f"Streamer +{len(new_words) - words_typed + len(new_part.split())} words: '{new_part}'", LOG_FILE)
+                        words_typed = len(new_words)
+                        last_full_text = new_full_text
 
                     last_process_time = time.time()
 
@@ -195,25 +183,28 @@ def run_streaming():
                 full_audio = full_audio[-max_samples:]
             if len(full_audio) >= FS:
                 final_text = transcribe_full(full_audio)
-                if final_text and final_text != last_typed_text:
-                    delete_chars(typed_len)
-                    type_text(final_text)
-                    last_typed_text = final_text
-                    typed_len = len(final_text)
-                    log(f"Streamer final: '{final_text}'", LOG_FILE)
+                if final_text:
+                    final_words = final_text.split()
+                    if len(final_words) > words_typed:
+                        new_part = " ".join(final_words[words_typed:])
+                        separator = " " if words_typed > 0 else ""
+                        type_text(separator + new_part)
+                        words_typed = len(final_words)
+                        last_full_text = final_text
+                        log(f"Streamer final: '{new_part}'", LOG_FILE)
 
     duration_s = time.time() - t_start
-    log(f"Streaming finished: {duration_s:.1f}s, text: {last_typed_text[:200]}", LOG_FILE)
+    log(f"Streaming finished: {duration_s:.1f}s, {words_typed} words, text: {last_full_text[:200]}", LOG_FILE)
 
     play_sound(SOUND_DONE)
     notify(
         f"⚡ Done ({duration_s:.0f}s)",
-        last_typed_text[:150] if last_typed_text else "No speech detected",
+        last_full_text[:150] if last_full_text else "No speech detected",
         "emblem-ok", 3000
     )
 
-    if last_typed_text:
-        save_to_history("Streamer", last_typed_text, last_typed_text, duration_s, duration_s)
+    if last_full_text:
+        save_to_history("Streamer", last_full_text, last_full_text, duration_s, duration_s)
 
     # Cleanup
     try:
