@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-🤖 ASISTENTE — IA conversacional por voz
-Atajo: Super+Shift+I
-Transcribe tu voz y la envía como prompt al LLM. Pega la RESPUESTA de la IA.
-Ideal para: "explicame qué hace esta función", "escribime un commit message", etc.
+🤖 ASSISTANT — Conversational AI via voice
+Shortcut: Super+Shift+I
+Transcribes your voice and sends it as a prompt to the LLM. Pastes the AI's RESPONSE.
+Ideal for: "explain this function", "write a commit message", etc.
 """
 import re
 import requests
 from recorder import ejecutar_toggle, log, LLM_API_TYPE, OLLAMA_URL, OPENAI_COMPAT_URL, LLM_MODEL
 
-LOCK = "/tmp/asistente.lock"
+LOCK = "/tmp/assistant.lock"
 
 SYSTEM_PROMPT = (
     "Sos un asistente técnico conciso. Respondé en español argentino.\n"
@@ -50,4 +50,4 @@ def procesar(texto, duracion):
 
 
 if __name__ == "__main__":
-    ejecutar_toggle(LOCK, procesar, nombre_modo="Asistente IA")
+    ejecutar_toggle(LOCK, procesar, nombre_modo="AI Assistant")

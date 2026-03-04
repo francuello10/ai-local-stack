@@ -22,6 +22,19 @@ import re
 # ============================================================
 PHONETIC_CORRECTIONS = {
     # =============================================
+    # FILLER WORDS / MULETILLAS
+    # Whisper las transcribe fielmente pero ensucian el texto.
+    # Se remueven antes de cualquier procesamiento LLM.
+    # =============================================
+    r"\b[Ee]h+\b\s*,?\s*": "",
+    r"\b[Uu]m+\b\s*,?\s*": "",
+    r"\b[Ee]ste\s*,\s*": "",
+    r"\b[Oo] sea\s*,\s*": "",
+    r"\b[Dd]igamos\s*,\s*": "",
+    r"\b[Bb]ueno\s*,\s*": "",
+    r"\b[Vv]iste\s*,\s*": "",
+
+    # =============================================
     # PERSONAS DEL EQUIPO
     # =============================================
     r"\bCandia\b": "Candela",
@@ -33,6 +46,10 @@ PHONETIC_CORRECTIONS = {
     r"\bgermo\b": "jermu",
     r"\bGermo\b": "jermu",
     r"\bjermo\b": "jermu",
+    r"\bCarlos Teo\b": "Carlos Tevez",
+    r"\bCarlos Teves\b": "Carlos Tevez",
+    r"\bcarlos teo\b": "Carlos Tevez",
+    r"\bTeves\b": "Tevez",
 
     # =============================================
     # PROYECTO: RESVA (SaaS proptech - resva.app)
@@ -192,6 +209,11 @@ PHONETIC_CORRECTIONS = {
     r"\bmono repo\b": "monorepo",
     r"\bRabo de nubes\b": "Rabo de Nubes",
     r"\brabo de nubes\b": "Rabo de Nubes",
+
+    # =============================================
+    # # CUSTOM (added via add_word.py)
+    # =============================================
+    r"\bconversal\b": "Vercel",
 }
 
 

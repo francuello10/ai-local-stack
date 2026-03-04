@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-🌎 TRADUCTOR — Dicta en español, pega en inglés técnico
-Atajo: Super+Shift+T
-Transcribe con Whisper en español y traduce a inglés técnico estadounidense.
+🌎 TRANSLATOR — Dictate in Spanish, paste in technical US English
+Shortcut: Super+Shift+T
+Transcribes with Whisper in Spanish and translates to technical US English.
 """
 import re
 import requests
 from recorder import ejecutar_toggle, log, LLM_API_TYPE, OLLAMA_URL, OPENAI_COMPAT_URL, LLM_MODEL
 
-LOCK = "/tmp/traductor.lock"
+LOCK = "/tmp/translator.lock"
 
 SYSTEM_PROMPT = (
     "YOU ARE A SPANISH-TO-ENGLISH TRANSLATOR.\n\n"
@@ -57,4 +57,4 @@ def procesar(texto, duracion):
 
 
 if __name__ == "__main__":
-    ejecutar_toggle(LOCK, procesar, nombre_modo="Traductor EN")
+    ejecutar_toggle(LOCK, procesar, nombre_modo="Translator")

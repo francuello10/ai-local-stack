@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 ============================================================
 RECORDER.PY - Shared Recording Engine
@@ -8,6 +9,8 @@ Base module that handles:
 - Whisper submission
 - Phonetic correction
 - Clipboard + auto-paste
+- Audio feedback (beep on start/stop)
+- JSONL history logging
 
 Each script (transcriber.py, translator.py, etc.) imports
 this module and only defines what to do with the transcribed text.
@@ -21,6 +24,7 @@ import signal
 import sys
 import subprocess
 import time
+import json
 from scipy.io.wavfile import write
 from vocabulary import apply_phonetic_corrections
 
@@ -28,20 +32,39 @@ from vocabulary import apply_phonetic_corrections
 os.environ['LANG'] = 'es_AR.UTF-8'
 os.environ['LC_ALL'] = 'es_AR.UTF-8'
 
-# --- CONFIGURACIÓN COMPARTIDA ---
+# --- SHARED CONFIG ---
 WHISPER_URL = "http://localhost:8000/v1/audio/transcriptions"
 FS = 16000
 MIN_AUDIO_DURATION_S = 0.5
+LOG_FILE = "/tmp/ai-local-stack.log"
+HISTORY_DIR = os.path.expanduser("~/.local/share/ai-local-stack")
 
-# --- CONFIG LLM (compartida por dictador_pro, traductor, asistente) ---
+# --- LLM CONFIG (shared by transcriber_pro, translator, assistant) ---
 LLM_API_TYPE = "ollama"
 OLLAMA_URL = "http://localhost:11434/api/chat"
 OPENAI_COMPAT_URL = "http://localhost:1234/v1/chat/completions"
 LLM_MODEL = "llama3.2"
 
+# --- AUDIO FEEDBACK SOUNDS ---
+SOUND_START = "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga"
+SOUND_DONE = "/usr/share/sounds/freedesktop/stereo/complete.oga"
+SOUND_ERROR = "/usr/share/sounds/freedesktop/stereo/dialog-error.oga"
+
+
+def play_sound(sound_file):
+    """Play a short audio feedback sound (non-blocking)."""
+    try:
+        if os.path.exists(sound_file):
+            subprocess.Popen(
+                ['paplay', sound_file],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+    except Exception:
+        pass
+
 
 def notify(title, msg, icon="media-record", duration=3000):
-    """Notificación GNOME no-bloqueante."""
+    """Non-blocking GNOME notification."""
     try:
         subprocess.Popen(
             ['notify-send', '-a', 'AI Local Stack', '-i', icon, '-t', str(duration), title, msg],
@@ -51,32 +74,51 @@ def notify(title, msg, icon="media-record", duration=3000):
         pass
 
 
-def log(msg, log_file="/tmp/dictador.log"):
-    """Log silencioso a archivo."""
+def log(msg, log_file=None):
+    """Silent file logging."""
+    lf = log_file or LOG_FILE
     try:
-        with open(log_file, "a") as f:
+        with open(lf, "a") as f:
             f.write(f"[{time.strftime('%H:%M:%S')}] {msg}\n")
     except Exception:
         pass
 
 
-def copiar_y_pegar(texto):
-    """Copia texto al clipboard y pega con xdotool. Optimizado para mínima latencia."""
-    # 1. Copiar con xsel (persiste tras muerte del proceso)
+def save_to_history(mode, raw_text, final_text, audio_duration, processing_time):
+    """Save each dictation to a JSONL history file."""
+    try:
+        os.makedirs(HISTORY_DIR, exist_ok=True)
+        entry = {
+            "ts": time.strftime('%Y-%m-%dT%H:%M:%S'),
+            "mode": mode,
+            "raw": raw_text,
+            "final": final_text,
+            "audio_s": round(audio_duration, 1),
+            "proc_s": round(processing_time, 1)
+        }
+        with open(os.path.join(HISTORY_DIR, "history.jsonl"), "a") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def copy_and_paste(text):
+    """Copy text to clipboard and paste with xdotool. Optimized for minimum latency."""
+    # 1. Copy with xsel (persists after process death)
     try:
         proc = subprocess.Popen(
             ['xsel', '--clipboard', '--input'],
             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
-        proc.communicate(input=texto.encode('utf-8'))
+        proc.communicate(input=text.encode('utf-8'))
     except FileNotFoundError:
         proc = subprocess.Popen(
             ['xclip', '-selection', 'clipboard', '-i'],
             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
-        proc.communicate(input=texto.encode('utf-8'))
+        proc.communicate(input=text.encode('utf-8'))
 
-    # 2. Pegar — delay mínimo para que el clipboard se sincronice
+    # 2. Paste — minimal delay for clipboard sync
     time.sleep(0.05)
     subprocess.run(
         ['xdotool', 'key', '--clearmodifiers', 'ctrl+v'],
@@ -84,8 +126,8 @@ def copiar_y_pegar(texto):
     )
 
 
-def transcribir_audio(audio_path, language='es'):
-    """Envía audio a Whisper y devuelve texto crudo."""
+def transcribe_audio(audio_path, language='es'):
+    """Send audio to Whisper and return raw text."""
     with open(audio_path, 'rb') as f:
         response = requests.post(
             WHISPER_URL,
@@ -96,8 +138,8 @@ def transcribir_audio(audio_path, language='es'):
         return response.json().get('text', '').strip()
 
 
-def cleanup(lock_file, audio_file="/tmp/dictador_audio.wav"):
-    """Limpia archivos temporales."""
+def cleanup(lock_file, audio_file="/tmp/ai-local-stack-audio.wav"):
+    """Clean up temporary files."""
     for f in [lock_file, audio_file]:
         try:
             os.unlink(f)
@@ -105,46 +147,48 @@ def cleanup(lock_file, audio_file="/tmp/dictador_audio.wav"):
             pass
 
 
-def ejecutar_toggle(lock_file, procesar_fn, nombre_modo="Dictador", log_file="/tmp/dictador.log"):
+def ejecutar_toggle(lock_file, procesar_fn, nombre_modo="Transcriber", log_file=None):
     """
-    Entry point genérico para cualquier modo.
-    
+    Generic entry point for any voice mode.
+
     Args:
-        lock_file: Ruta al archivo de lock para este modo.
-        procesar_fn: Función que recibe (texto_whisper, duracion_audio) y devuelve texto final.
-        nombre_modo: Nombre para las notificaciones.
-        log_file: Ruta del archivo de log.
+        lock_file: Path to lock file for this mode.
+        procesar_fn: Function that receives (whisper_text, audio_duration) and returns final text.
+        nombre_modo: Name for notifications.
+        log_file: Path to log file (defaults to LOG_FILE).
     """
-    audio_file = "/tmp/dictador_audio.wav"
+    lf = log_file or LOG_FILE
+    audio_file = "/tmp/ai-local-stack-audio.wav"
 
     if os.path.exists(lock_file):
-        # === SEGUNDA LLAMADA: detener grabación ===
+        # === SECOND CALL: stop recording ===
         try:
             with open(lock_file, "r") as f:
                 pid = int(f.read().strip())
             os.kill(pid, signal.SIGUSR1)
-            log(f"Señal SIGUSR1 enviada a PID {pid}", log_file)
+            log(f"SIGUSR1 sent to PID {pid}", lf)
         except ProcessLookupError:
-            log("Proceso ya no existe, limpiando lock", log_file)
+            log("Process no longer exists, cleaning lock", lf)
             cleanup(lock_file, audio_file)
         except Exception as e:
-            log(f"Error deteniendo: {e}", log_file)
+            log(f"Error stopping: {e}", lf)
             cleanup(lock_file, audio_file)
         return
 
-    # === PRIMERA LLAMADA: iniciar grabación ===
+    # === FIRST CALL: start recording ===
     with open(lock_file, "w") as f:
         f.write(str(os.getpid()))
 
+    play_sound(SOUND_START)
     notify(f"🔴 {nombre_modo}", "Hablá ahora. Mismo atajo para procesar.", "media-record", 10000)
-    log(f"Grabación iniciada ({nombre_modo})", log_file)
+    log(f"Recording started ({nombre_modo})", lf)
 
     audio_data = []
-    grabando = True
+    recording = True
 
     def handle_stop(signum, frame):
-        nonlocal grabando
-        grabando = False
+        nonlocal recording
+        recording = False
 
     signal.signal(signal.SIGUSR1, handle_stop)
     t_start = time.time()
@@ -152,61 +196,63 @@ def ejecutar_toggle(lock_file, procesar_fn, nombre_modo="Dictador", log_file="/t
     try:
         def callback(indata, frames, time_info, status):
             if status:
-                log(f"Micrófono: {status}", log_file)
+                log(f"Microphone: {status}", lf)
             audio_data.append(indata.copy())
 
         with sd.InputStream(samplerate=FS, channels=1, dtype='int16', callback=callback):
-            while grabando:
+            while recording:
                 time.sleep(0.05)
     except Exception as e:
-        log(f"Error de micrófono: {e}", log_file)
-        notify("❌ Micrófono", str(e), "dialog-error")
+        log(f"Microphone error: {e}", lf)
+        play_sound(SOUND_ERROR)
+        notify("❌ Microphone", str(e), "dialog-error")
         cleanup(lock_file, audio_file)
         sys.exit(1)
 
     duration_s = time.time() - t_start
-    log(f"Grabación terminada: {duration_s:.1f}s", log_file)
+    log(f"Recording finished: {duration_s:.1f}s", lf)
 
     if not audio_data or duration_s < MIN_AUDIO_DURATION_S:
-        notify("⚠️ Muy corto", f"Solo {duration_s:.1f}s", "dialog-warning")
+        notify("⚠️ Too short", f"Only {duration_s:.1f}s", "dialog-warning")
         cleanup(lock_file, audio_file)
         sys.exit(0)
 
-    # Guardar audio
+    # Save audio
     audio = np.concatenate(audio_data, axis=0)
     write(audio_file, FS, audio)
 
-    # === PROCESAR ===
+    # === PROCESS ===
     t_proc = time.time()
 
     try:
-        # CAPA 1: Whisper
+        # LAYER 1: Whisper
         t1 = time.time()
-        raw_text = transcribir_audio(audio_file)
+        raw_text = transcribe_audio(audio_file)
         t_whisper = time.time() - t1
 
         if not raw_text:
-            notify("⚠️ Vacío", "No se detectó voz.", "dialog-warning")
+            notify("⚠️ Empty", "No speech detected.", "dialog-warning")
             cleanup(lock_file, audio_file)
             sys.exit(0)
 
-        log(f"Whisper ({t_whisper:.1f}s): {raw_text}", log_file)
+        log(f"Whisper ({t_whisper:.1f}s): {raw_text}", lf)
 
-        # CAPA 2: Fonética
-        texto_fonetica = apply_phonetic_corrections(raw_text)
-        if texto_fonetica != raw_text:
-            log(f"Fonética: {texto_fonetica}", log_file)
+        # LAYER 2: Phonetic corrections
+        corrected_text = apply_phonetic_corrections(raw_text)
+        if corrected_text != raw_text:
+            log(f"Phonetics: {corrected_text}", lf)
 
-        # CAPA 3+: Procesamiento específico del modo
+        # LAYER 3+: Mode-specific processing
         t2 = time.time()
-        final_text = procesar_fn(texto_fonetica, duration_s)
+        final_text = procesar_fn(corrected_text, duration_s)
         t_proc_fn = time.time() - t2
         t_total = time.time() - t_proc
 
-        log(f"Final ({t_proc_fn:.1f}s proc, {t_total:.1f}s total): {final_text}", log_file)
+        log(f"Final ({t_proc_fn:.1f}s proc, {t_total:.1f}s total): {final_text}", lf)
 
-        # Copiar, pegar y notificar — todo instantáneo
-        copiar_y_pegar(final_text)
+        # Copy, paste and notify — all instant
+        copy_and_paste(final_text)
+        play_sound(SOUND_DONE)
         notify(
             f"✅ {nombre_modo} ({t_total:.1f}s)",
             final_text[:150],
@@ -214,14 +260,24 @@ def ejecutar_toggle(lock_file, procesar_fn, nombre_modo="Dictador", log_file="/t
             4000
         )
 
+        # Save to history
+        save_to_history(nombre_modo, raw_text, final_text, duration_s, t_total)
+
     except requests.exceptions.ConnectionError:
-        notify("❌ Conexión", "Whisper no está corriendo.", "dialog-error")
-        log("Error de conexión", log_file)
+        play_sound(SOUND_ERROR)
+        notify("❌ Connection", "Whisper is not running.", "dialog-error")
+        log("Connection error", lf)
     except requests.exceptions.Timeout:
-        notify("❌ Timeout", "Whisper tardó demasiado.", "dialog-error")
-        log("Timeout", log_file)
+        play_sound(SOUND_ERROR)
+        notify("❌ Timeout", "Whisper took too long.", "dialog-error")
+        log("Timeout", lf)
     except Exception as e:
+        play_sound(SOUND_ERROR)
         notify("❌ Error", str(e)[:100], "dialog-error")
-        log(f"Error: {e}", log_file)
+        log(f"Error: {e}", lf)
     finally:
         cleanup(lock_file, audio_file)
+
+# Backwards-compatible aliases
+copiar_y_pegar = copy_and_paste
+transcribir_audio = transcribe_audio
