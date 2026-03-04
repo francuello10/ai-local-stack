@@ -2,7 +2,7 @@
 
 **100% local voice-to-text suite powered by AMD GPU.** No cloud, no APIs, no subscriptions, no limits. Runs entirely on your hardware with ROCm.
 
-4 voice modes via keyboard shortcuts. Fully invisible: no terminal, no windows. Audio feedback beeps + GNOME notifications. Text appears where your cursor is.
+5 voice modes via keyboard shortcuts. Fully invisible: no terminal, no windows. Audio feedback beeps + GNOME notifications. Text appears where your cursor is.
 
 ---
 
@@ -14,11 +14,14 @@
 | **`Super+Shift+F`** | ✨ Transcriber PRO | Polished (+ LLM for punctuation, auto-correction, app-aware tone) | 🔄 ~2-3s |
 | **`Super+Shift+T`** | 🌎 Translator | Dictate in Spanish, paste in technical US English | 🌎 ~2s |
 | **`Super+Shift+I`** | 🤖 AI Assistant | Dictate a prompt, paste the AI's response | 🤖 ~3-6s |
+| **`Super+Shift+R`** | ⚡ Streamer | **Realtime** — text appears at cursor as you speak | ⚡ ~3s chunks |
 
 **Flow (all modes):**
 1. Press shortcut → 🔊 beep + 🔴 recording notification
 2. Speak naturally
 3. Press same shortcut → 🔊 done beep + ✅ text pasted at cursor
+
+> **Streamer mode** is different: text appears *while* you speak, in ~3s chunks. No paste at the end.
 
 ---
 
@@ -30,6 +33,7 @@
 | **Privacy** | **100% local** | Cloud processed | Local | Cloud | Cloud |
 | **Word limit** | **∞ Unlimited** | 4000/week (free) | Unlimited | 300/mo (free) | Pay-per-minute |
 | **Latency** | **~1s** | ~2-3s | ~1-2s | ~3-5s | ~0.15s (API) |
+| **Realtime streaming** | ✅ Streamer mode | ✅ | ✅ | ❌ | ✅ (API) |
 | **Filler word removal** | ✅ | ✅ | ✅ | ❌ | ❌ |
 | **Auto-correction** | ✅ (PRO mode) | ✅ | ✅ | ❌ | ❌ |
 | **App-aware tone** | ✅ (PRO mode) | ✅ | ✅ | ❌ | ❌ |
@@ -54,7 +58,6 @@
 
 ### Where others win:
 - **Multi-platform** — Typeless/Otter work on mobile, we're Linux-only
-- **Streaming** — Deepgram/Typeless show text while you speak
 - **Zero setup** — SaaS products work out of the box
 - **Speaker diarization** — Otter.ai/Deepgram identify multiple speakers
 
@@ -68,7 +71,7 @@
 | **LLM** | Llama 3.2 3B (Ollama) | `:11434` |
 | **Phonetic correction** | Python regex dictionary (~130 entries) | — |
 | **GPU** | AMD ROCm (tested on RX 6700 XT 12GB) | — |
-| **UI** | GNOME notifications + PulseAudio beeps | — |
+| **UI** | GNOME notifications + PipeWire audio feedback | — |
 
 ## 🏗️ Architecture
 
@@ -106,6 +109,7 @@ ai-local-stack/
 ├── transcriber_pro.py   # ✨ Super+Shift+F — Whisper + LLM + app-aware (~2-3s)
 ├── translator.py        # 🌎 Super+Shift+T — ES → EN technical (~2s)
 ├── assistant.py         # 🤖 Super+Shift+I — Conversational AI (~3-6s)
+├── streamer.py          # ⚡ Super+Shift+R — Realtime streaming (~3s chunks)
 ├── add_word.py          # 🔤 CLI tool to add phonetic corrections
 ├── requirements.txt     # 📦 Host Python dependencies
 ├── docker-compose.yml   # 🐳 Whisper + Ollama on GPU
@@ -122,7 +126,7 @@ ai-local-stack/
 - **AMD GPU** with ROCm support (RX 6000/7000 series)
 - **Docker** with GPU support (`/dev/kfd`, `/dev/dri`)
 - **Python 3.10+** on the host
-- **GNOME** desktop (for notifications + `paplay`)
+- **GNOME** desktop (for notifications + PipeWire/PulseAudio)
 
 ### 1. Clone and start services
 
@@ -162,6 +166,7 @@ In **Settings → Keyboard → Custom Shortcuts**:
 | Transcriber PRO | `/usr/bin/python3 /path/to/transcriber_pro.py` | `Super+Shift+F` |
 | Translator | `/usr/bin/python3 /path/to/translator.py` | `Super+Shift+T` |
 | AI Assistant | `/usr/bin/python3 /path/to/assistant.py` | `Super+Shift+I` |
+| Streamer | `/usr/bin/python3 /path/to/streamer.py` | `Super+Shift+R` |
 
 ## 📖 Phonetic Dictionary (`vocabulary.py`)
 
@@ -214,6 +219,7 @@ Transcription modes are hardened against voice-based prompt injection. Dictating
 | Transcriber PRO | ~0.8s | ~0.6s | **~1.5s** |
 | Translator | ~0.8s | ~0.7s | **~1.5s** |
 | AI Assistant | ~0.8s | ~1-5s | **~2-6s** |
+| Streamer | ~0.8s/chunk | — | **realtime (~3s lag)** |
 
 ## 📄 License
 
