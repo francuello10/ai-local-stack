@@ -2,8 +2,8 @@
 """
 ⚡ STREAMER — Realtime streaming transcription
 Shortcut: Super+Shift+R
-Transcribes audio in chunks as you speak and types text at the cursor in realtime.
-Uses Whisper + Phonetic corrections. No LLM (speed is critical for streaming).
+Transcribes audio with a sliding window approach: accumulates all audio
+and re-transcribes periodically, typing only NEW text at the cursor.
 
 Flow:
   1. Press Super+Shift+R → starts streaming (beep!)
@@ -28,10 +28,9 @@ from recorder import (
 )
 
 LOCK = "/tmp/streamer.lock"
-CHUNK_DURATION_S = 2.5     # Process audio every N seconds (lower = more responsive)
-MIN_CHUNK_SAMPLES = int(FS * 0.5)  # At least 0.5s of audio to process
-SILENCE_THRESHOLD = 50     # RMS threshold for silence detection (lowered for sensitivity)
+UPDATE_INTERVAL_S = 2.0     # Re-transcribe every N seconds
 AUDIO_FILE = "/tmp/streamer_chunk.wav"
+MAX_AUDIO_S = 30            # Max audio window (Whisper's chunk_length_s)
 
 
 def type_text(text):
@@ -39,84 +38,66 @@ def type_text(text):
     if not text:
         return
     try:
-        # xdotool type with --clearmodifiers to avoid issues with held keys
         subprocess.run(
             ['xdotool', 'type', '--clearmodifiers', '--delay', '0', text],
             check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             timeout=5
         )
     except Exception as e:
-        log(f"Streamer: xdotool error: {e}", LOG_FILE)
+        log(f"Streamer: xdotool type error: {e}", LOG_FILE)
 
 
-def transcribe_chunk(audio_data):
-    """Send audio chunk to Whisper and return text."""
+def delete_chars(n):
+    """Delete n characters at cursor using xdotool (backspace)."""
+    if n <= 0:
+        return
     try:
-        audio = np.concatenate(audio_data, axis=0)
+        for _ in range(n):
+            subprocess.run(
+                ['xdotool', 'key', '--clearmodifiers', 'BackSpace'],
+                check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=2
+            )
+    except Exception as e:
+        log(f"Streamer: xdotool delete error: {e}", LOG_FILE)
 
-        # Skip if audio is too quiet (silence)
-        rms = np.sqrt(np.mean(audio.astype(np.float32) ** 2))
-        log(f"Streamer: chunk RMS={rms:.0f}, samples={len(audio)}", LOG_FILE)
-        if rms < SILENCE_THRESHOLD:
-            log(f"Streamer: skipping silent chunk (RMS {rms:.0f} < {SILENCE_THRESHOLD})", LOG_FILE)
-            return ""
 
-        write(AUDIO_FILE, FS, audio)
-
+def transcribe_full(audio_np):
+    """Send accumulated audio to Whisper and return full text."""
+    try:
+        write(AUDIO_FILE, FS, audio_np)
         t0 = time.time()
         with open(AUDIO_FILE, 'rb') as f:
             response = requests.post(
                 WHISPER_URL,
                 files={'file': f},
                 data={'model': 'openai/whisper-large-v3-turbo', 'language': 'es'},
-                timeout=15
+                timeout=20
             )
             text = response.json().get('text', '').strip()
         elapsed = time.time() - t0
-        log(f"Streamer: Whisper ({elapsed:.1f}s): '{text}'", LOG_FILE)
 
-        # Apply phonetic corrections
         if text:
             text = apply_phonetic_corrections(text)
 
+        log(f"Streamer: Whisper ({elapsed:.1f}s): '{text}'", LOG_FILE)
         return text
 
     except requests.exceptions.ConnectionError:
         log("Streamer: Whisper connection error", LOG_FILE)
-        return ""
-    except requests.exceptions.Timeout:
-        log("Streamer: Whisper timeout on chunk", LOG_FILE)
-        return ""
+        return None
     except Exception as e:
-        log(f"Streamer: chunk error: {e}", LOG_FILE)
-        return ""
-
-
-# Hallucination patterns Whisper generates on silence/noise
-HALLUCINATIONS = [
-    "subtítulos", "subtitulos", "gracias por ver", "¡suscríbete",
-    "music", "música", "you", "thank you", "bye",
-    "...", "¿", "!", ".", ","
-]
-
-def is_hallucination(text):
-    """Check if text is a Whisper hallucination."""
-    lower = text.lower().strip()
-    if len(lower) < 3:
-        return True
-    if any(h in lower for h in HALLUCINATIONS) and len(text) < 30:
-        return True
-    return False
+        log(f"Streamer: transcribe error: {e}", LOG_FILE)
+        return None
 
 
 def run_streaming():
-    """Main streaming loop: record in chunks, transcribe, type at cursor."""
+    """Main streaming loop with sliding window re-transcription."""
     play_sound(SOUND_START)
     notify("⚡ Streaming", "Hablá — el texto aparece en tiempo real. Mismo atajo para parar.", "media-record", 10000)
     log("Streaming started", LOG_FILE)
 
     streaming = True
-    all_text = []
     t_start = time.time()
 
     def handle_stop(signum, frame):
@@ -125,7 +106,7 @@ def run_streaming():
 
     signal.signal(signal.SIGUSR1, handle_stop)
 
-    # Audio buffer that accumulates samples
+    # Audio buffer
     audio_buffer = []
     buffer_lock = threading.Lock()
 
@@ -135,40 +116,67 @@ def run_streaming():
         with buffer_lock:
             audio_buffer.append(indata.copy())
 
+    # Track what we've already typed
+    last_typed_text = ""
+    typed_len = 0  # Characters currently typed on screen
+
     try:
         with sd.InputStream(samplerate=FS, channels=1, dtype='int16', callback=audio_callback):
             last_process_time = time.time()
 
             while streaming:
-                time.sleep(0.05)  # Faster polling
+                time.sleep(0.05)
 
-                # Check if enough time has passed to process a chunk
                 elapsed = time.time() - last_process_time
-                if elapsed >= CHUNK_DURATION_S:
-                    # Grab the buffer
+                if elapsed >= UPDATE_INTERVAL_S:
+                    # Build full audio from buffer
                     with buffer_lock:
                         if len(audio_buffer) == 0:
                             last_process_time = time.time()
                             continue
-                        chunk_data = list(audio_buffer)
-                        audio_buffer.clear()
+                        all_audio = list(audio_buffer)
 
-                    # Check if enough audio
-                    total_samples = sum(len(c) for c in chunk_data)
-                    if total_samples < MIN_CHUNK_SAMPLES:
+                    full_audio = np.concatenate(all_audio, axis=0)
+
+                    # Trim to max window (keep last MAX_AUDIO_S seconds)
+                    max_samples = FS * MAX_AUDIO_S
+                    if len(full_audio) > max_samples:
+                        full_audio = full_audio[-max_samples:]
+
+                    # Check minimum audio (at least 1 second)
+                    if len(full_audio) < FS:
                         last_process_time = time.time()
                         continue
 
-                    # Transcribe (blocking — audio still buffers in background thread)
-                    text = transcribe_chunk(chunk_data)
-                    if text and not is_hallucination(text):
-                        # Type at cursor with a space separator
-                        separator = " " if all_text else ""
-                        type_text(separator + text)
-                        all_text.append(text)
-                        log(f"Streamer typed: {text}", LOG_FILE)
-                    elif text:
-                        log(f"Streamer: filtered hallucination: '{text}'", LOG_FILE)
+                    # Transcribe the FULL accumulated audio
+                    new_full_text = transcribe_full(full_audio)
+
+                    if new_full_text is None:
+                        last_process_time = time.time()
+                        continue
+
+                    # Compare with what we already typed
+                    if new_full_text and new_full_text != last_typed_text:
+                        # Find what's new — if the new text starts with the old text,
+                        # just type the difference. Otherwise, delete and retype.
+                        if new_full_text.startswith(last_typed_text) and last_typed_text:
+                            # Just append the new part
+                            new_part = new_full_text[len(last_typed_text):]
+                            if new_part:
+                                type_text(new_part)
+                                log(f"Streamer append: '{new_part}'", LOG_FILE)
+                        elif last_typed_text == "":
+                            # First chunk — just type it
+                            type_text(new_full_text)
+                            log(f"Streamer first: '{new_full_text}'", LOG_FILE)
+                        else:
+                            # Text changed — delete old and type new
+                            delete_chars(typed_len)
+                            type_text(new_full_text)
+                            log(f"Streamer replace: '{new_full_text}'", LOG_FILE)
+
+                        last_typed_text = new_full_text
+                        typed_len = len(new_full_text)
 
                     last_process_time = time.time()
 
@@ -177,34 +185,35 @@ def run_streaming():
         play_sound(SOUND_ERROR)
         notify("❌ Streamer Error", str(e)[:100], "dialog-error")
 
-    # Process remaining audio in buffer after stop signal
-    log("Streamer: processing remaining buffer...", LOG_FILE)
+    # Final transcription of all audio
+    log("Streamer: final transcription pass...", LOG_FILE)
     with buffer_lock:
         if len(audio_buffer) > 0:
-            chunk_data = list(audio_buffer)
-            audio_buffer.clear()
-            total_samples = sum(len(c) for c in chunk_data)
-            if total_samples >= MIN_CHUNK_SAMPLES:
-                text = transcribe_chunk(chunk_data)
-                if text and not is_hallucination(text):
-                    separator = " " if all_text else ""
-                    type_text(separator + text)
-                    all_text.append(text)
-                    log(f"Streamer final chunk: {text}", LOG_FILE)
+            full_audio = np.concatenate(audio_buffer, axis=0)
+            max_samples = FS * MAX_AUDIO_S
+            if len(full_audio) > max_samples:
+                full_audio = full_audio[-max_samples:]
+            if len(full_audio) >= FS:
+                final_text = transcribe_full(full_audio)
+                if final_text and final_text != last_typed_text:
+                    delete_chars(typed_len)
+                    type_text(final_text)
+                    last_typed_text = final_text
+                    typed_len = len(final_text)
+                    log(f"Streamer final: '{final_text}'", LOG_FILE)
 
     duration_s = time.time() - t_start
-    full_text = " ".join(all_text)
-    log(f"Streaming finished: {duration_s:.1f}s, {len(all_text)} chunks, text: {full_text[:200]}", LOG_FILE)
+    log(f"Streaming finished: {duration_s:.1f}s, text: {last_typed_text[:200]}", LOG_FILE)
 
     play_sound(SOUND_DONE)
     notify(
-        f"⚡ Streaming done ({duration_s:.0f}s)",
-        f"{len(all_text)} chunks typed" if all_text else "No speech detected",
+        f"⚡ Done ({duration_s:.0f}s)",
+        last_typed_text[:150] if last_typed_text else "No speech detected",
         "emblem-ok", 3000
     )
 
-    if full_text:
-        save_to_history("Streamer", full_text, full_text, duration_s, duration_s)
+    if last_typed_text:
+        save_to_history("Streamer", last_typed_text, last_typed_text, duration_s, duration_s)
 
     # Cleanup
     try:
@@ -215,7 +224,6 @@ def run_streaming():
 
 if __name__ == "__main__":
     if os.path.exists(LOCK):
-        # Second call: stop streaming
         try:
             with open(LOCK, "r") as f:
                 pid = int(f.read().strip())
@@ -234,7 +242,6 @@ if __name__ == "__main__":
             except:
                 pass
     else:
-        # First call: start streaming
         with open(LOCK, "w") as f:
             f.write(str(os.getpid()))
         try:
