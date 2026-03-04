@@ -5,42 +5,20 @@ VOCABULARY - Centralized Phonetic Dictionary for AI Local Stack
 Contents:
 1. PHONETIC_CORRECTIONS: Regex dictionary of common Whisper
    mishearings → corrections (for Python post-processing).
-2. WHISPER_VOCABULARY: Vocabulary prompt to bias Whisper
-   before inference (initial_prompt).
-3. apply_phonetic_corrections(): Reusable correction function.
+2. apply_phonetic_corrections(): Reusable correction function.
 
 Import from any script:
-    from vocabulary import PHONETIC_CORRECTIONS, WHISPER_VOCABULARY, apply_phonetic_corrections
+    from vocabulary import PHONETIC_CORRECTIONS, apply_phonetic_corrections
 ============================================================
 """
 import re
 
 # ============================================================
-# VOCABULARIO WHISPER (initial_prompt)
-# Lista de palabras que Whisper debería "conocer" antes de
-# escuchar el audio. Mejora la detección de nombres propios
-# y jerga técnica.
-# ============================================================
-WHISPER_VOCABULARY = (
-    "Resva, resva.app, Candela Aznarez, Cande, Fran, Francisco Cuello, Juan Martín Zapico, "
-    "Rabo de Nubes, jermu, deployar, deploy, pushear, commitear, mergear, buildeame, "
-    "Node.js, Nest.js, Next.js, Astro, Vite, React, Odoo, Docker, Python, TypeScript, "
-    "Vercel, CapRover, GitHub Actions, SendGrid, Magento, PostgreSQL, Electron, "
-    "BeamStudio, DMX, Art-Net, KMTronic, SticTEC, Alembic, SQLAlchemy, "
-    "Antigravity, Cursor, Gemini 1.5 Pro, Codex, OpenAI, ROCm, Whisper, "
-    "ecommerce_scrap, tradeunity, viandas-b2b, odoo_train, resva-guest-ui, "
-    "Directus, Playwright, BeautifulSoup, FastAPI, Zustand, serialport, FTDI, "
-    "Humia, tec_ecommerce_suite, crm_smart_contact, odoo_doc_studio, CEG, "
-    "Tlabs, MageZon, Warp, Composer, monorepo, Tailwind CSS, host-bff, resva-ui, "
-    "PM, frontend, backend, API, JSON, CLI, Booking, Airbnb"
-)
-
-# ============================================================
-# DICCIONARIO DE CORRECCIÓN FONÉTICA DETERMINISTA
-# Whisper escucha mal ciertas palabras (homófonos en español).
-# Este diccionario las corrige ANTES de pasarlas al LLM.
-# Clave: regex de lo que Whisper escribe mal → Valor: lo correcto
-# Case-insensitive, se aplica con regex word-boundary.
+# PHONETIC CORRECTION DICTIONARY (Layer 2)
+# Whisper often mishears certain words (homophones in Spanish).
+# This dictionary fixes them BEFORE passing them to the LLM.
+# Key: regex of misheard word → Value: correct word
+# Case-insensitive, applied with regex word-boundary.
 # ============================================================
 PHONETIC_CORRECTIONS = {
     # =============================================
@@ -234,5 +212,4 @@ def apply_phonetic_corrections(text):
 
 # Backwards-compatible aliases
 CORRECCION_FONETICA = PHONETIC_CORRECTIONS
-VOCABULARIO_WHISPER = WHISPER_VOCABULARY
 aplicar_correcciones_foneticas = apply_phonetic_corrections

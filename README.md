@@ -37,7 +37,7 @@
     ↓
 🧠 LAYER 1: Whisper GPU (acoustic transcription, ~0.8s)
     ↓
-🔧 LAYER 2: Phonetic dictionary (instant correction, ~0ms)
+🔧 LAYER 2: Phonetic dictionary (instant deterministic correction, ~0ms)
     ↓
 🤖 LAYER 3: Llama 3.2 (optional, depends on mode)
     ↓

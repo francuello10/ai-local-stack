@@ -28,22 +28,8 @@ pipe = pipeline(
 print("✅ Modelo cargado y listo para recibir audio.")
 
 # ============================================================
-# VOCABULARIO INICIAL PARA WHISPER (initial_prompt)
-# Esto le "enseña" a Whisper las palabras que el usuario va a decir.
-# Si Whisper escucha un sonido ambiguo, preferirá estas palabras.
+# ENDPOINT DE TRANSCRIPCIÓN
 # ============================================================
-WHISPER_INITIAL_PROMPT = (
-    "Resva, resva.app, Candela Aznarez, Cande, Fran, Francisco Cuello, Juan Martín Zapico, "
-    "Rabo de Nubes, jermu, deployar, deploy, pushear, commitear, mergear, buildeame, "
-    "Node.js, Nest.js, Next.js, Astro, Vite, React, Odoo, Docker, Python, TypeScript, "
-    "Vercel, CapRover, GitHub Actions, SendGrid, Magento, PostgreSQL, Electron, "
-    "BeamStudio, DMX, Art-Net, KMTronic, SticTEC, Alembic, SQLAlchemy, "
-    "Antigravity, Cursor, Gemini 1.5 Pro, Codex, OpenAI, ROCm, Whisper, "
-    "ecommerce_scrap, tradeunity, viandas-b2b, odoo_train, resva-guest-ui, "
-    "PM, frontend, backend, API, JSON, CLI, monorepo, Tailwind CSS, Composer, "
-    "Booking, Airbnb"
-)
-
 @app.post("/v1/audio/transcriptions")
 async def transcribe(file: UploadFile = File(...), model: str = Form("openai/whisper-large-v3-turbo"), language: str = Form("es")):
     try:
