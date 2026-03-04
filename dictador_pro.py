@@ -1,20 +1,14 @@
 #!/usr/bin/env python3
 """
 🎙️✨ DICTADOR PRO — Transcriptor pulido (Whisper + Fonética + LLM)
-Atajo: Shift+Alt+Super+D
+Atajo: Super+Shift+F
 Más lento (~2-3s) pero corrige puntuación, tildes y mayúsculas.
 """
 import re
 import requests
-from grabador import ejecutar_toggle, log
+from grabador import ejecutar_toggle, log, LLM_API_TYPE, OLLAMA_URL, OPENAI_COMPAT_URL, LLM_MODEL
 
 LOCK = "/tmp/dictador_pro.lock"
-
-# --- Config LLM ---
-LLM_API_TYPE = "ollama"
-OLLAMA_URL = "http://localhost:11434/api/chat"
-OPENAI_COMPAT_URL = "http://localhost:1234/v1/chat/completions"
-LLM_MODEL = "llama3.2"
 
 SYSTEM_PROMPT = (
     "ERES UN CORRECTOR ORTOGRÁFICO DE DICTADO POR VOZ. RESPONDÉ SIEMPRE EN ESPAÑOL ARGENTINO.\n\n"

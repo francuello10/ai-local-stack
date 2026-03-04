@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 🎙️ DICTADOR — Transcriptor puro (Whisper + Fonética)
-Atajo: Alt+Super+D
+Atajo: Super+Shift+D
 El más rápido (~1s). Sin LLM, sin censura. Whisper + fonética y listo.
 """
 from grabador import ejecutar_toggle

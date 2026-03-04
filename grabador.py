@@ -16,7 +16,6 @@ módulo y solo define qué hacer con el texto transcrito.
 import sounddevice as sd
 import numpy as np
 import requests
-import tempfile
 import os
 import signal
 import sys
@@ -33,6 +32,12 @@ os.environ['LC_ALL'] = 'es_AR.UTF-8'
 WHISPER_URL = "http://localhost:8000/v1/audio/transcriptions"
 FS = 16000
 MIN_AUDIO_DURATION_S = 0.5
+
+# --- CONFIG LLM (compartida por dictador_pro, traductor, asistente) ---
+LLM_API_TYPE = "ollama"
+OLLAMA_URL = "http://localhost:11434/api/chat"
+OPENAI_COMPAT_URL = "http://localhost:1234/v1/chat/completions"
+LLM_MODEL = "llama3.2"
 
 
 def notify(title, msg, icon="media-record", duration=3000):

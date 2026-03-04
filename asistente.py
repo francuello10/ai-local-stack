@@ -1,21 +1,15 @@
 #!/usr/bin/env python3
 """
 🤖 ASISTENTE — IA conversacional por voz
-Atajo: Alt+Super+I
+Atajo: Super+Shift+I
 Transcribe tu voz y la envía como prompt al LLM. Pega la RESPUESTA de la IA.
 Ideal para: "explicame qué hace esta función", "escribime un commit message", etc.
 """
 import re
 import requests
-from grabador import ejecutar_toggle, log
+from grabador import ejecutar_toggle, log, LLM_API_TYPE, OLLAMA_URL, OPENAI_COMPAT_URL, LLM_MODEL
 
 LOCK = "/tmp/asistente.lock"
-
-# --- Config LLM ---
-LLM_API_TYPE = "ollama"
-OLLAMA_URL = "http://localhost:11434/api/chat"
-OPENAI_COMPAT_URL = "http://localhost:1234/v1/chat/completions"
-LLM_MODEL = "llama3.2"
 
 SYSTEM_PROMPT = (
     "Sos un asistente técnico conciso. Respondé en español argentino.\n"
@@ -32,7 +26,7 @@ def procesar(texto, duracion):
     try:
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": f"{texto}"}
+            {"role": "user", "content": texto}
         ]
 
         if LLM_API_TYPE == "openai":
@@ -44,7 +38,6 @@ def procesar(texto, duracion):
             res = requests.post(OLLAMA_URL, json=payload, timeout=120)
             resultado = res.json().get('message', {}).get('content', '').strip()
 
-        # Si responde con tags, extraer
         match = re.search(r'<output>(.*?)</output>', resultado, re.DOTALL | re.IGNORECASE)
         if match:
             resultado = match.group(1).strip()
