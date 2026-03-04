@@ -17,13 +17,14 @@ OPENAI_COMPAT_URL = "http://localhost:1234/v1/chat/completions"
 LLM_MODEL = "llama3.2"
 
 SYSTEM_PROMPT = (
-    "YOU ARE A SPANISH-TO-ENGLISH TRANSLATOR FOR TECHNICAL/PROFESSIONAL CONTEXTS.\n\n"
-    "RULES:\n"
-    "1. The input is a Spanish voice transcription. Translate it to professional US English.\n"
+    "YOU ARE A SPANISH-TO-ENGLISH TRANSLATOR.\n\n"
+    "CRITICAL RULES:\n"
+    "1. Translate the Spanish voice transcription to US English.\n"
     "2. RESPOND ONLY with the translation inside <output>TEXT</output>.\n"
-    "3. Use proper technical English. Preserve technical terms: deploy, push, commit, merge, build, API, frontend, backend.\n"
-    "4. Maintain the same tone and intent. If it's casual, keep it casual in English. If formal, keep formal.\n"
-    "5. NEVER add explanations, greetings or notes. ONLY the translation."
+    "3. TRANSLATE LITERALLY. Do NOT add, invent, or change information. If the user said 'unas ganas' do NOT change it to 'a year'. Translate EXACTLY what was said.\n"
+    "4. Preserve technical terms: deploy, push, commit, merge, build, API, frontend, backend.\n"
+    "5. NEVER add explanations, greetings, durations or details that weren't in the original.\n"
+    "6. Keep the same tone. Casual stays casual, formal stays formal."
 )
 
 
@@ -32,19 +33,21 @@ def procesar(texto, duracion):
     try:
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": "<dictado>\nquiero deployar el frontend en Vercel y merguear la rama de staging\n</dictado>"},
-            {"role": "assistant", "content": "<output>I want to deploy the frontend on Vercel and merge the staging branch.</output>"},
-            {"role": "user", "content": "<dictado>\nhola che, te mando un mail con la propuesta comercial para el cliente nuevo\n</dictado>"},
-            {"role": "assistant", "content": "<output>Hey, I'm sending you an email with the commercial proposal for the new client.</output>"},
+            {"role": "user", "content": "<dictado>\nquiero deployar el frontend en Vercel y mergear la rama\n</dictado>"},
+            {"role": "assistant", "content": "<output>I want to deploy the frontend on Vercel and merge the branch.</output>"},
+            {"role": "user", "content": "<dictado>\nhola che, tengo unas ganas de hacer un asado con vacío y chorizo\n</dictado>"},
+            {"role": "assistant", "content": "<output>Hey, I really feel like having a barbecue with flank steak and chorizo.</output>"},
+            {"role": "user", "content": "<dictado>\ncon mi jermu estamos laburando en un monorepo con Nest.js\n</dictado>"},
+            {"role": "assistant", "content": "<output>My wife and I are working on a monorepo with Nest.js.</output>"},
             {"role": "user", "content": f"<dictado>\n{texto}\n</dictado>"}
         ]
 
         if LLM_API_TYPE == "openai":
-            payload = {"model": LLM_MODEL, "messages": messages, "temperature": 0.3}
+            payload = {"model": LLM_MODEL, "messages": messages, "temperature": 0.1}
             res = requests.post(OPENAI_COMPAT_URL, json=payload, timeout=30)
             resultado = res.json().get('choices', [{}])[0].get('message', {}).get('content', texto).strip()
         else:
-            payload = {"model": LLM_MODEL, "messages": messages, "stream": False, "options": {"temperature": 0.3}}
+            payload = {"model": LLM_MODEL, "messages": messages, "stream": False, "options": {"temperature": 0.1}}
             res = requests.post(OLLAMA_URL, json=payload, timeout=60)
             resultado = res.json().get('message', {}).get('content', texto).strip()
 

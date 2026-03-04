@@ -56,8 +56,8 @@ def log(msg, log_file="/tmp/dictador.log"):
 
 
 def copiar_y_pegar(texto):
-    """Copia texto al clipboard y pega con xdotool."""
-    # 1. Copiar con xsel (persiste)
+    """Copia texto al clipboard y pega con xdotool. Optimizado para mínima latencia."""
+    # 1. Copiar con xsel (persiste tras muerte del proceso)
     try:
         proc = subprocess.Popen(
             ['xsel', '--clipboard', '--input'],
@@ -71,8 +71,8 @@ def copiar_y_pegar(texto):
         )
         proc.communicate(input=texto.encode('utf-8'))
 
-    # 2. Pegar
-    time.sleep(0.15)
+    # 2. Pegar — delay mínimo para que el clipboard se sincronice
+    time.sleep(0.05)
     subprocess.run(
         ['xdotool', 'key', '--clearmodifiers', 'ctrl+v'],
         check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -173,7 +173,6 @@ def ejecutar_toggle(lock_file, procesar_fn, nombre_modo="Dictador", log_file="/t
 
     # === PROCESAR ===
     t_proc = time.time()
-    notify("⚙️ Procesando...", f"{duration_s:.1f}s de audio", "system-run", 10000)
 
     try:
         # CAPA 1: Whisper
@@ -201,11 +200,8 @@ def ejecutar_toggle(lock_file, procesar_fn, nombre_modo="Dictador", log_file="/t
 
         log(f"Final ({t_proc_fn:.1f}s proc, {t_total:.1f}s total): {final_text}", log_file)
 
-        # Copiar y pegar
+        # Copiar, pegar y notificar — todo instantáneo
         copiar_y_pegar(final_text)
-
-        # Notificación después del paste
-        time.sleep(0.1)
         notify(
             f"✅ {nombre_modo} ({t_total:.1f}s)",
             final_text[:150],
