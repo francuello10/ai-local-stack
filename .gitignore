@@ -26,3 +26,4 @@ ollama_models/
 # OS
 .DS_Store
 Thumbs.db
+vocabulary.py
