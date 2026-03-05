@@ -207,10 +207,22 @@ PHONETIC_CORRECTIONS = {
 ```
 
 ### Suggestions for its use
-- **Names:** Add your friends, family, and colleagues.
-- **Project Jargon:** Add internal codenames, database table names, or non-English technical terms.
-- **Common typos:** If Whisper always hears "deploy" as "the ploy", add a regex for it.
-- **Filler words:** List all the "muleteillas" you use (eh, este, o sea) to strip them out instantly.
+- **Proper Names:** Add friends, family, and colleagues (e.g., `facu` -> `Facu`).
+- **Project Jargon:** Internal codenames, database tables (`codprov` -> `CODPROV`).
+- **Phonetic Fixes:** If Whisper always hears "deploy" as "the ploy", add a regex.
+- **Acronyms:** Force correct casing for `UBP`, `API`, `SaaS`, `B2B`.
+- **Filler words:** Strip out "muletillas" like `eh`, `este`, `o sea`.
+
+### 🧪 Enriching your Vocabulary (The Secret Sauce)
+To make the AI truly yours, you should extract data from your personal sources:
+
+1.  **WhatsApp Chats:** Export a chat (Settings > Chats > Export) and use an LLM to "Extract the most frequent names and technical terms used in this conversation".
+2.  **Professional CV / LinkedIn:** Paste your CV to an LLM and ask for "A list of technical skills and companies mentioned for a phonetic dictionary".
+3.  **Corporate Glossaries:** If your company uses specific terminology (like the *Tecnopolis Hubs*), add them manually to avoid the LLM guessing.
+
+### 🛠️ Extraction Prompt Example
+You can use this prompt with any LLM to generate entries for your `vocabulary.py`:
+> "Analyze this text and extract all proper names, technical slang, and project names. Return them as a Python dictionary following the format: `r'\bmisheard\b': 'Correct Name'`"
 
 ### Adding corrections via CLI
 
