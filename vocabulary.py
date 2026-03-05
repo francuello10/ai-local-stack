@@ -152,30 +152,54 @@ PHONETIC_CORRECTIONS = {
     r"\bwarp\b": "Warp",
 
     # =============================================
-    # PROYECTO: ODOO_TRAIN (Odoo v19 ERP)
-    # Módulos custom: crm_smart_contact, 
-    # dolar_api_integration, humia_social_tools,
-    # tec_ecommerce_suite, odoo_doc_studio
+    # PROYECTO: TECNOPOLIS ECOMMERCE SUITE
+    # Hubs: Data, Logistic, Intelligence, Experience, Finance, Agent, Brain
+    # Modules: tec_dropshipping_air/core, tec_catalog_enricher, tec_agent_portal...
     # =============================================
-    r"\boghu\b": "Odoo",
+    r"\btecnopolis\b": "Tecnopolis",
+    r"\bTecnopolis ecommerce suite\b": "Tecnopolis eCommerce Suite",
+    r"\becommerce suite\b": "eCommerce Suite",
+    r"\bdata hub\b": "Data Hub",
+    r"\blogistic hub\b": "Logistic Hub",
+    r"\bintelligence hub\b": "Intelligence Hub",
+    r"\bexperience hub\b": "Experience Hub",
+    r"\bfinance hub\b": "Finance Hub",
+    r"\bagent hub\b": "Agent Hub",
+    r"\bbrain hub\b": "Brain Hub",
+    r"\bagent portal\b": "Agent Portal",
+    r"\bMaster SKU\b": "Master SKU",
+    r"\bmaster SKU\b": "Master SKU",
+    r"\bcodprov\b": "CODPROV",
+    r"\bCODPROV\b": "CODPROV",
+    r"\bstock shield\b": "Stock Shield",
+    r"\bestoc hild\b": "Stock Shield",
+    r"\bemoji pulse\b": "Emoji-Pulse",
+    r"\bemoji pulse\b": "Emoji-Pulse",
+    r"\binformación de producto\b": "PIM",
+    r"\bPIM\b": "PIM",
+    r"\bERP\b": "ERP",
+    r"\bodo\b": "Odoo",
     r"\bodu\b": "Odoo",
-    r"\bOdu\b": "Odoo",
-    r"\bodú\b": "Odoo",
-    r"\btec ecommerce\b": "tec_ecommerce_suite",
-    r"\bumia\b": "Humia",
-    r"\bhumia\b": "Humia",
-    r"\bCRM Smart Contact\b": "crm_smart_contact",
-    r"\bodoo doc studio\b": "odoo_doc_studio",
-    r"\bOdoo Train\b": "odoo_train",
+    r"\bOdoo\b": "Odoo",
+    r"\bair computers\b": "Air Computers",
+    r"\ber computer\b": "Air Computers",
+    r"\belit\b": "Elit",
+    r"\bElite\b": "Elit",
+    r"\bMeli\b": "MELI",
+    r"\bmeli\b": "MELI",
+    r"\bMercado Libre\b": "MercadoLibre",
+    r"\bmercadolibre\b": "MercadoLibre",
+    r"\bicecat\b": "Icecat",
+    r"\baicecat\b": "Icecat",
+    r"\balias resolution\b": "Alias Resolution Engine",
+    r"\bnormalization engine\b": "Normalization Engine",
+    r"\bdynamic tax\b": "Dynamic Tax Engine",
+    r"\bten pólis\b": "Tecnopolis",
+    r"\btec dropshipping\b": "tec_dropshipping",
 
     # =============================================
-    # PROYECTO: CEG (Playwright Testing)
-    # =============================================
-    r"\bce[gj]\b": "CEG",
-    r"\bplaywright test\b": "Playwright test",
-
-    # =============================================
-    # ACCIONES DEV QUE WHISPER CONFUNDE
+    # PROYECTO: TRADEUNITY (Magento 2 B2B)
+    # Módulos: Ceg/*, Tlabs/*, MageZon
     # =============================================
     r"\baplaudir\b": "deployar",
     r"\baplaudi\b": "deployar",
