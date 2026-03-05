@@ -187,26 +187,32 @@ In **Settings → Keyboard → Custom Shortcuts**:
 | AI Assistant | `/usr/bin/python3 /path/to/assistant.py` | `Super+Shift+I` |
 | Streamer | `/usr/bin/python3 /path/to/streamer.py` | `Super+Shift+R` |
 
-## 📖 Phonetic Dictionary (`vocabulary.py`)
+## 📖 Phonetic Dictionary (`vocabulary.py`) [PRIVATE]
 
-Corrects common Whisper mishearings instantly and deterministically.
+The `vocabulary.py` file is the **Layer 2** of our engine. It performs deterministic, instant (~0ms) corrections on Whisper's output before any LLM processing. 
 
-### Adding corrections via CLI
+> [!IMPORTANT]
+> **Privacy Note:** `vocabulary.py` is included in `.gitignore` by default. It contains your personal names, private project terms, and custom slang. **Never commit this file to public repositories.**
 
-```bash
-python3 add_word.py "misheard" "Correct"
-# Example: python3 add_word.py "conversal" "Vercel"
+### How it works
+It's a simple Python dictionary where **Keys** are regular expressions (regex) of common mishearings, and **Values** are the correct terms.
+
+```python
+PHONETIC_CORRECTIONS = {
+    r"\b[Ee]h+\b\s*,?\s*": "",             # Remove filler words
+    r"\bconversal\b": "Vercel",            # Fix technology names
+    r"\bvillamaría\b": "Villa María",      # Fix entities/cities
+    r"\bfacu\b": "Facu",                   # Fix proper names
+}
 ```
 
-### Categories
+### Suggestions for its use
+- **Names:** Add your friends, family, and colleagues.
+- **Project Jargon:** Add internal codenames, database table names, or non-English technical terms.
+- **Common typos:** If Whisper always hears "deploy" as "the ploy", add a regex for it.
+- **Filler words:** List all the "muleteillas" you use (eh, este, o sea) to strip them out instantly.
 
-| Category | Examples |
-|----------|----------|
-| **Filler words** | eh → ∅, um → ∅, este → ∅, o sea → ∅ |
-| **People** | germo → jermu, Candia → Candela, Teo → Tevez |
-| **Projects** | Reva → Resva, beam estudio → BeamStudio |
-| **Dev actions** | aplaudir → deployar, pochear → pushear |
-| **Technologies** | Versal → Vercel, nodjes → Node.js |
+### Adding corrections via CLI
 
 ## 🎯 Smart Features
 
