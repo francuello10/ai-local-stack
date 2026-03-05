@@ -67,11 +67,20 @@
 
 | Component | Technology | Port |
 |-----------|-----------|------|
-| **Transcription** | Whisper Large v3 Turbo (HuggingFace) | `:8000` |
-| **LLM** | Llama 3.2 3B (Ollama) | `:11434` |
+| **Transcription** | [Whisper Large v3 Turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | `:8000` |
+| **LLM** | [Llama 3.2 3B](https://ollama.com/library/llama3.2) (via Ollama) | `:11434` |
 | **Phonetic correction** | Python regex dictionary (~130 entries) | — |
 | **GPU** | AMD ROCm (tested on RX 6700 XT 12GB) | — |
 | **UI** | GNOME notifications + PipeWire audio feedback | — |
+
+### 🧠 The Models Behind the Magic
+To achieve the sub-second latency and high precision documented in this repo, we use specific state-of-the-art models:
+
+1. **[Whisper Large v3 Turbo (`openai/whisper-large-v3-turbo`)](https://huggingface.co/openai/whisper-large-v3-turbo)**
+   - **Why this one?** It offers the accuracy of the massive `large-v3` model but runs significantly faster (hence "turbo"). By running it via HuggingFace `pipeline` with Flash Attention 2 (`sdpa`) and a dedicated ROCm/PyTorch wheel, we get ~0.8s acoustic transcription time.
+   
+2. **[Llama 3.2 3B (`llama3.2`)](https://ollama.com/library/llama3.2)**
+   - **Why this one?** It hits the perfect sweet spot for memory, speed, and instruction following. Running an 8B model would increase our latency to >2 seconds. The 3B model is smart enough to flawlessly apply punctuation, remove filler words, and apply app-aware tones while running in under ~0.6s on our GPU.
 
 ## 🏗️ Architecture
 
