@@ -132,7 +132,13 @@ def copy_and_paste(text):
     # Si soltás lento, manda Ctrl+Shift+V y falla la pegada.
     time.sleep(0.15)
     
-    # 3. Pegar automáticamente
+    # 3. Forzar soltar modificadores (Fix crítico para IDEs como Cursor, VS Code, JetBrains)
+    subprocess.run(
+        ['xdotool', 'keyup', 'Super_L', 'Super_R', 'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'],
+        check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
+    
+    # 4. Pegar automáticamente (Probamos primero ctrl+v confiable)
     subprocess.run(
         ['xdotool', 'key', '--clearmodifiers', 'ctrl+v'],
         check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
