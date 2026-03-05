@@ -185,6 +185,13 @@ def ejecutar_toggle(lock_file, procesar_fn, nombre_modo="Transcriber", log_file=
     with open(lock_file, "w") as f:
         f.write(str(os.getpid()))
 
+    # Auto-pause media
+    try:
+        subprocess.run(['playerctl', '-a', 'pause'], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        log("Media paused via playerctl", lf)
+    except FileNotFoundError:
+        pass
+
     play_sound(SOUND_START)
     notify(f"🔴 {nombre_modo}", "Hablá ahora. Mismo atajo para procesar.", "media-record", 10000)
     log(f"Recording started ({nombre_modo})", lf)
@@ -212,6 +219,11 @@ def ejecutar_toggle(lock_file, procesar_fn, nombre_modo="Transcriber", log_file=
         log(f"Microphone error: {e}", lf)
         play_sound(SOUND_ERROR)
         notify("❌ Microphone", str(e), "dialog-error")
+        # Resume media on error
+        try:
+            subprocess.run(['playerctl', '-a', 'play'], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except FileNotFoundError:
+            pass
         cleanup(lock_file, audio_file)
         sys.exit(1)
 
@@ -282,6 +294,12 @@ def ejecutar_toggle(lock_file, procesar_fn, nombre_modo="Transcriber", log_file=
         notify("❌ Error", str(e)[:100], "dialog-error")
         log(f"Error: {e}", lf)
     finally:
+        # Resume media playback on finish (success or error)
+        try:
+            subprocess.run(['playerctl', '-a', 'play'], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            log("Media resumed via playerctl", lf)
+        except FileNotFoundError:
+            pass
         cleanup(lock_file, audio_file)
 
 # Backwards-compatible aliases

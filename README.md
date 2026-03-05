@@ -159,7 +159,7 @@ docker-compose up -d --build
 
 ```bash
 pip install -r requirements.txt
-sudo apt install xdotool xclip xsel
+sudo apt install xdotool xclip xsel playerctl
 ```
 
 ### 3. Download LLM model
@@ -209,6 +209,9 @@ python3 add_word.py "misheard" "Correct"
 | **Technologies** | Versal → Vercel, nodjes → Node.js |
 
 ## 🎯 Smart Features
+
+### Auto-Pause/Resume Media
+Tired of background music bleeding into your dictation? The stack automatically detects active media players (Spotify, Tidal, YouTube essentially anywhere) via MPRIS (`playerctl`), **pauses** them the exact millisecond you start dictating, and **resumes** playback instantly when you're done.
 
 ### App-aware tone (Transcriber PRO)
 Automatically detects the active app and adjusts the LLM prompt:

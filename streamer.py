@@ -144,6 +144,14 @@ def llm_polish(raw_text):
 
 def run_streaming():
     """Main streaming loop with live LLM polish."""
+    
+    # Auto-pause media
+    try:
+        subprocess.run(['playerctl', '-a', 'pause'], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        log("Streamer: Media paused via playerctl", LOG_FILE)
+    except FileNotFoundError:
+        pass
+
     play_sound(SOUND_START)
     notify("⚡ Streaming", "Hablá — texto en tiempo real con pulido automático.", "media-record", 10000)
     log("Streaming started", LOG_FILE)
@@ -265,6 +273,13 @@ def run_streaming():
 
     try:
         os.unlink(AUDIO_FILE)
+    except FileNotFoundError:
+        pass
+
+    # Resume media playback on finish
+    try:
+        subprocess.run(['playerctl', '-a', 'play'], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        log("Streamer: Media resumed via playerctl", LOG_FILE)
     except FileNotFoundError:
         pass
 
