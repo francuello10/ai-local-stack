@@ -25,7 +25,6 @@ import sys
 import subprocess
 import time
 import json
-import pyperclip
 from scipy.io.wavfile import write
 from vocabulary import apply_phonetic_corrections
 
@@ -110,22 +109,30 @@ def save_to_history(mode, raw_text, final_text, audio_duration, processing_time)
 
 
 def copy_and_paste(text):
-    """Copy text to clipboard and paste with xdotool. Optimized for reliability."""
+    """Copy text to clipboard and paste with xdotool. Optimized for minimum latency."""
     if not text:
         return
-
-    # 1. Copy to clipboard reliably (pyperclip handles wl-copy/xclip/xsel seamlessly)
+        
+    # 1. Copy with xsel (persists after process death)
     try:
-        pyperclip.copy(text)
-    except Exception as e:
-        log(f"Clipboard error: {e}", LOG_FILE)
+        proc = subprocess.Popen(
+            ['xsel', '--clipboard', '--input'],
+            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        proc.communicate(input=text.encode('utf-8'))
+    except FileNotFoundError:
+        proc = subprocess.Popen(
+            ['xclip', '-selection', 'clipboard', '-i'],
+            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        proc.communicate(input=text.encode('utf-8'))
 
-    # 2. Wait for clipboard sync AND human release of hotkeys.
-    # 50ms was too fast: user might still be holding 'Super+Shift'.
-    # If Shift is held, 'ctrl+v' becomes 'ctrl+shift+v' (fails in most apps).
+    # 2. Espera técnica para sincronización del portapapeles y soltar las teclas
+    # Aumentado de 0.05 a 0.15 para que te dé tiempo a soltar `Super+Shift` físicamente.
+    # Si soltás lento, manda Ctrl+Shift+V y falla la pegada.
     time.sleep(0.15)
-
-    # 3. Paste via xdotool
+    
+    # 3. Pegar automáticamente
     subprocess.run(
         ['xdotool', 'key', '--clearmodifiers', 'ctrl+v'],
         check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
