@@ -211,6 +211,48 @@ PHONETIC_CORRECTIONS = {
     r"\brabo de nubes\b": "Rabo de Nubes",
 
     # =============================================
+    # ARGEN / CIUDADES / NOMBRES / CORPO
+    # Palabras comunes de uso diario para Fran
+    # =============================================
+    r"\bfacu\b": "Facu",
+    r"\bfacundo\b": "Facundo",
+    r"\bgabriel\b": "Gabriel",
+    r"\bgabi\b": "Gabi",
+    r"\bgaston\b": "Gastón",
+    r"\bgastón\b": "Gastón",
+    r"\bmica\b": "Mica",
+    r"\bmicaela\b": "Micaela",
+    r"\bguille\b": "Guille",
+    r"\bfede\b": "Fede",
+    r"\bmeli\b": "Meli",
+    r"\bmelina\b": "Melina",
+    r"\bagus\b": "Agus",
+    r"\bvilla maría\b": "Villa María",
+    r"\bvillamaría\b": "Villa María",
+    r"\bcórdoba\b": "Córdoba",
+    r"\bcordoba\b": "Córdoba",
+    r"\bbuenos aires\b": "Buenos Aires",
+    r"\bcaba\b": "CABA",
+    r"\brosario\b": "Rosario",
+    r"\bneuquén\b": "Neuquén",
+    r"\bneuquen\b": "Neuquén",
+    r"\bbariloche\b": "Bariloche",
+    r"\bsprint\b": "sprint",
+    r"\besprint\b": "sprint",
+    r"\bmeeting\b": "meeting",
+    r"\bmitin\b": "meeting",
+    r"\bmiting\b": "meeting",
+    r"\bsync\b": "sync",
+    r"\bsinc\b": "sync",
+    r"\bsink\b": "sync",
+    r"\bfeedback\b": "feedback",
+    r"\bfidbak\b": "feedback",
+    r"\bonboarding\b": "onboarding",
+    r"\bombording\b": "onboarding",
+    r"\basap\b": "ASAP",
+    r"\baisap\b": "ASAP",
+
+    # =============================================
     # # CUSTOM (added via add_word.py)
     # =============================================
     r"\bconversal\b": "Vercel",
