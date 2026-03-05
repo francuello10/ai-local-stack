@@ -121,12 +121,22 @@ ai-local-stack/
 
 ## 🚀 Installation
 
-### Requirements
+### 💻 Hardware Requirements
 
-- **AMD GPU** with ROCm support (RX 6000/7000 series)
-- **Docker** with GPU support (`/dev/kfd`, `/dev/dri`)
-- **Python 3.10+** on the host
-- **GNOME** desktop (for notifications + PipeWire/PulseAudio)
+**Minimum Specs:**
+- **GPU (Crucial):** At least **8GB VRAM** dedicated (12GB+ recommended for running both Whisper and LLM simultaneously).
+- **CPU:** Modest impact. An average modern quad-core CPU is enough, as 95% of the heavy lifting is done by the GPU.
+- **RAM:** Minimum 16GB system RAM. The models load into VRAM, but having good system RAM prevents bottlenecks during model loading and OS multitasking.
+
+**Compatibility Note:**
+- **Linux / AMD ROCm (Native Focus):** This repository is specifically pre-configured with `docker-compose.yml` and Python packages for **AMD GPUs (RX 6000/7000 series)** using ROCm on Linux.
+- **HP Victus & NVIDIA Laptops:** If your HP Victus has an NVIDIA RTX GPU (e.g., RTX 3050, 3060, 4050, 4060):
+  - Will it run? **YES, beautifully.**
+  - However, you need to change the `docker-compose.yml` and `Dockerfile` from ROCm to **CUDA**. You must install NVIDIA Container Toolkit and change the base images to CUDA-compatible ones. If you have 4GB VRAM (like an RTX 3050), you won't be able to run both models simultaneously; you'll need smaller Whisper models or quantized LLMs.
+- **MacBook M1/M2/M3 / Apple Silicon:** 
+  - Will it run? **YES, VERY WELL.**
+  - Apple's Unified Memory architecture is fantastic for AI. An M1 with 16GB RAM can share that memory directly with the GPU.
+  - However, **you cannot use this exact repository structure**. Apple Silicon relies on `Metal Performance Shaders (MPS)`, not ROCm/CUDA. You must run Whisper via `mlx-whisper` or `whisper.cpp` directly on macOS, and Ollama has a native macOS app. The Python logic (`recorder.py`, etc.) works, but the Docker/GPU layer must be adapted for macOS.
 
 ### 1. Clone and start services
 
